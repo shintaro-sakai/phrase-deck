@@ -1,0 +1,888 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phrase Deck</title>
+<meta name="theme-color" content="#fff7ea">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Phrase Deck">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #fff7ea;
+    --ink: #2b2140;
+    --muted: #6e6585;
+    --panel: #ffffff;
+    --line: #eadfcd;
+    --accent: #ff6b6b;
+    --accent-edge: #d94f4f;
+    --good: #22a867;
+    --bad: #e8496d;
+    --mark: #ffe680;
+    --shadow: 0 12px 30px rgba(60, 40, 90, .13);
+    --card-ink: #2b2140;
+    --flame: #ff9a1f;
+    --seen: #ffd166;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1829;
+      --ink: #f4efff;
+      --muted: #a69fbd;
+      --panel: #2a2440;
+      --line: #3d3558;
+      --mark: #7a6420;
+      --shadow: 0 12px 30px rgba(0, 0, 0, .45);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background:
+      radial-gradient(circle at 10% 15%, rgba(255, 209, 102, .25), transparent 30%),
+      radial-gradient(circle at 90% 80%, rgba(142, 202, 230, .25), transparent 30%),
+      var(--bg);
+    color: var(--ink);
+    font-family: "Nunito", system-ui, sans-serif;
+    font-size: 17px;
+    line-height: 1.5;
+  }
+  h1, h2, .display { font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    max-width: 680px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 20px 16px 8px;
+  }
+  .logo { display: flex; align-items: center; gap: 10px; }
+  .logo h1 { margin: 0; font-size: 1.6rem; font-weight: 700; letter-spacing: .3px; }
+  .logo svg { width: 36px; height: 36px; }
+
+  main {
+    flex: 1;
+    width: 100%;
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 8px 16px 24px;
+  }
+
+  /* Buttons */
+  .btn {
+    font: 700 1rem "Nunito", system-ui, sans-serif;
+    border: none;
+    border-radius: 999px;
+    padding: 12px 22px;
+    cursor: pointer;
+    color: var(--ink);
+    background: var(--panel);
+    box-shadow: 0 4px 0 var(--line);
+    transition: transform .08s, box-shadow .08s, opacity .2s;
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--line); }
+  .btn:disabled { opacity: .35; cursor: default; transform: none; }
+  .btn.primary { background: var(--accent); color: #fff; box-shadow: 0 4px 0 var(--accent-edge); }
+  .btn.primary:active { box-shadow: 0 1px 0 var(--accent-edge); }
+  .btn.small { padding: 8px 16px; font-size: .9rem; }
+
+  /* Progress dots */
+  .topline { display: flex; align-items: center; justify-content: space-between; margin: 8px 0 14px; gap: 12px; }
+  .dots { display: flex; gap: 7px; flex-wrap: wrap; }
+  .dot {
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    border: 2px solid var(--muted);
+    background: transparent;
+    padding: 0;
+    cursor: pointer;
+    transition: transform .15s, background .2s;
+  }
+  .dot.seen { background: var(--muted); }
+  .dot.current { transform: scale(1.35); border-color: var(--accent); }
+  .dot.current.seen { background: var(--accent); }
+  .counter { font-weight: 800; color: var(--muted); white-space: nowrap; }
+
+  /* Flip card */
+  .card-wrap { perspective: 1400px; }
+  .card-wrap.enter-right { animation: in-right .35s ease-out; }
+  .card-wrap.enter-left { animation: in-left .35s ease-out; }
+  @keyframes in-right { from { opacity: 0; transform: translateX(40px) rotate(2deg); } }
+  @keyframes in-left { from { opacity: 0; transform: translateX(-40px) rotate(-2deg); } }
+
+  .card {
+    display: grid;
+    cursor: pointer;
+    transform-style: preserve-3d;
+    transition: transform .55s cubic-bezier(.3, 1.4, .5, 1);
+    outline: none;
+  }
+  .card.no-anim { transition: none; }
+  .card.flipped { transform: rotateY(180deg); }
+  .face {
+    grid-area: 1 / 1;
+    min-height: 330px;
+    border-radius: 28px;
+    padding: 28px;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+  }
+  .front {
+    background: var(--card-color);
+    color: var(--card-ink);
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    position: relative;
+  }
+  .front .phrase {
+    font-family: "Fredoka", ui-rounded, system-ui, sans-serif;
+    font-size: clamp(1.7rem, 5vw, 2.4rem);
+    font-weight: 600;
+    line-height: 1.2;
+    margin: 0;
+  }
+  .front .tap {
+    margin-top: 22px;
+    font-size: .85rem;
+    font-weight: 800;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+    background: rgba(255, 255, 255, .55);
+    padding: 6px 14px;
+    border-radius: 999px;
+  }
+  .card-num {
+    position: absolute;
+    top: 18px; left: 22px;
+    font-weight: 800;
+    font-size: .85rem;
+    opacity: .6;
+  }
+  .back {
+    transform: rotateY(180deg);
+    background: var(--panel);
+    border-top: 14px solid var(--card-color);
+    gap: 14px;
+  }
+  .back-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .back .phrase { font-family: "Fredoka", ui-rounded, system-ui, sans-serif; font-size: 1.45rem; font-weight: 600; margin: 0; line-height: 1.25; }
+  .label { font-size: .75rem; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+  .meaning { margin: 0; font-size: 1.1rem; }
+  .example-row { display: flex; align-items: flex-start; gap: 10px; }
+  .example {
+    margin: 0;
+    flex: 1;
+    font-size: 1.1rem;
+    padding: 12px 16px;
+    border-radius: 16px;
+    background: var(--bg);
+  }
+  mark {
+    background: var(--mark);
+    color: inherit;
+    border-radius: 6px;
+    padding: 0 4px;
+    font-weight: 700;
+  }
+
+  .speak {
+    flex: none;
+    width: 42px; height: 42px;
+    border-radius: 50%;
+    border: none;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    background: rgba(255, 255, 255, .6);
+    color: var(--card-ink);
+    transition: transform .12s;
+  }
+  .speak:hover { transform: scale(1.1); }
+  .speak:active { transform: scale(.92); }
+  .speak svg { width: 22px; height: 22px; }
+  .back .speak { background: var(--bg); color: var(--ink); }
+  .front .speak { position: absolute; top: 14px; right: 14px; }
+
+  .controls { display: flex; justify-content: center; gap: 12px; margin-top: 22px; }
+  .hint { text-align: center; color: var(--muted); font-size: .9rem; margin: 14px 0 0; }
+  kbd {
+    font: 700 .8rem "Nunito", system-ui, sans-serif;
+    border: 1.5px solid var(--line);
+    border-bottom-width: 3px;
+    border-radius: 6px;
+    padding: 0 6px;
+    background: var(--panel);
+  }
+
+  /* Quiz */
+  .bar { height: 10px; border-radius: 999px; background: var(--line); overflow: hidden; margin-bottom: 18px; }
+  .bar span { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 999px; transition: width .4s; }
+  .quiz-card { background: var(--panel); border-radius: 28px; padding: 28px; box-shadow: var(--shadow); }
+  .quiz-card h2 { margin: 0 0 6px; font-size: 1.15rem; color: var(--muted); font-weight: 600; }
+  .sentence { font-size: 1.3rem; margin: 4px 0 22px; line-height: 1.6; }
+  .blank {
+    display: inline-block;
+    min-width: 120px;
+    border-bottom: 3px dashed var(--accent);
+    text-align: center;
+    color: var(--accent);
+    font-weight: 800;
+  }
+  .options { display: grid; gap: 10px; }
+  .option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-align: left;
+    width: 100%;
+    font: 600 1.05rem "Nunito", system-ui, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    border: 2.5px solid var(--line);
+    border-radius: 16px;
+    padding: 12px 16px;
+    cursor: pointer;
+    transition: transform .1s, border-color .15s;
+  }
+  .option:hover:not(:disabled) { border-color: var(--accent); transform: translateX(4px); }
+  .option:disabled { cursor: default; }
+  .option.right { border-color: var(--good); background: color-mix(in srgb, var(--good) 18%, var(--bg)); animation: pop .35s; }
+  .option.wrong { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 15%, var(--bg)); animation: shake .4s; }
+  .option:disabled:not(.right):not(.wrong) { opacity: .5; }
+  @keyframes pop { 50% { transform: scale(1.04); } }
+  @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+
+  .feedback { margin-top: 18px; padding: 14px 18px; border-radius: 16px; background: var(--bg); }
+  .verdict { font-family: "Fredoka", ui-rounded, system-ui, sans-serif; font-size: 1.3rem; font-weight: 600; margin: 0 0 4px; }
+  .verdict.good { color: var(--good); }
+  .verdict.bad { color: var(--bad); }
+  .feedback p:last-child { margin: 0; }
+  .quiz-nav { display: flex; justify-content: flex-end; margin-top: 18px; }
+  .score-chip { font-weight: 800; color: var(--accent); }
+
+  /* Results */
+  .results { text-align: center; background: var(--panel); border-radius: 28px; padding: 40px 28px; box-shadow: var(--shadow); }
+  .results .big { font-family: "Fredoka", ui-rounded, system-ui, sans-serif; font-size: 4rem; font-weight: 700; margin: 0; color: var(--accent); line-height: 1; }
+  .results p { font-size: 1.15rem; margin: 14px 0 26px; }
+  .results .controls { flex-wrap: wrap; }
+
+  .results #final-msg { margin-bottom: 18px; }
+  .streak-line { display: inline-flex; align-items: center; gap: 8px; font-family: "Fredoka", ui-rounded, system-ui, sans-serif; font-size: 1.3rem; font-weight: 600; color: var(--flame); }
+  .streak-line svg { width: 32px; height: 32px; }
+  .streak-line.pop { animation: streak-pop .7s cubic-bezier(.3, 1.6, .5, 1); }
+  @keyframes streak-pop { from { transform: scale(.3); opacity: 0; } }
+  .results .new-line { font-size: 1rem; color: var(--muted); margin: 6px 0 24px; }
+
+  /* Progress */
+  .header-right { display: flex; align-items: center; gap: 10px; }
+  .flame { display: inline-flex; }
+  .streak-chip {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font: 800 1.05rem "Nunito", system-ui, sans-serif;
+    color: var(--muted);
+    background: var(--panel);
+    border: none;
+    border-radius: 999px;
+    padding: 7px 14px 7px 10px;
+    box-shadow: 0 4px 0 var(--line);
+    cursor: pointer;
+  }
+  .streak-chip svg { width: 22px; height: 22px; opacity: .45; }
+  .streak-chip.lit { color: var(--flame); }
+  .streak-chip.lit svg { opacity: 1; }
+
+  .deck-progress { display: block; width: 100%; margin: 4px 0 18px; padding: 0; border: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .deck-bar { display: flex; height: 14px; border-radius: 999px; background: var(--line); overflow: hidden; }
+  .deck-bar span { height: 100%; transition: width .6s ease; }
+  .deck-bar .correct { background: var(--good); }
+  .deck-bar .seen { background: var(--seen); }
+  .deck-label { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; font-size: .9rem; color: var(--muted); }
+  .deck-label b { color: var(--ink); }
+  .key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+  .key.k-correct { background: var(--good); }
+  .key.k-seen { background: var(--seen); }
+
+  .stats-card { background: var(--panel); border-radius: 28px; padding: 28px; box-shadow: var(--shadow); }
+  .streak-big { display: flex; align-items: center; justify-content: center; gap: 14px; color: var(--flame); }
+  .streak-big.off { color: var(--muted); }
+  .streak-big svg { width: 64px; height: 64px; }
+  .streak-big .num { margin: 0; font-family: "Fredoka", ui-rounded, system-ui, sans-serif; font-size: 3.4rem; font-weight: 700; line-height: 1; }
+  .streak-big .cap { margin: 2px 0 0; font-weight: 800; color: var(--muted); }
+  .streak-note { text-align: center; color: var(--muted); margin: 12px 0 0; }
+  .week { display: flex; justify-content: center; gap: 10px; margin: 20px 0 26px; }
+  .day { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: .8rem; font-weight: 800; color: var(--muted); }
+  .day i { display: block; width: 30px; height: 30px; border-radius: 50%; background: var(--line); }
+  .day.done i { background: var(--flame); }
+  .day.today i { box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px var(--flame); }
+  .stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 520px) { .stat-grid { grid-template-columns: 1fr; } }
+  .stat { background: var(--bg); border-radius: 18px; padding: 16px 18px; }
+  .stat-num { font-family: "Fredoka", ui-rounded, system-ui, sans-serif; font-size: 1.8rem; font-weight: 600; line-height: 1.2; }
+  .stat-num small { font-size: 1rem; font-weight: 500; color: var(--muted); }
+  .stat .sub { font-size: .9rem; color: var(--muted); }
+  .stat .bar { height: 10px; margin: 8px 0 0; }
+  .stat .bar.green span { background: var(--good); }
+  .stat .bar.yellow span { background: var(--seen); }
+
+  footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 0 16px 20px; }
+  #confetti { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .card, .card-wrap, .option { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">
+    <svg viewBox="0 0 40 40" aria-hidden="true">
+      <rect x="6" y="9" width="22" height="26" rx="5" fill="#8ecae6" transform="rotate(-10 17 22)"/>
+      <rect x="11" y="6" width="22" height="26" rx="5" fill="#ffd166" transform="rotate(6 22 19)"/>
+      <rect x="9" y="8" width="22" height="26" rx="5" fill="#ff6b6b"/>
+      <path d="M15 17h10M15 22h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+    </svg>
+    <h1>Phrase Deck</h1>
+  </div>
+  <div class="header-right">
+    <button class="streak-chip" id="streak-chip" title="Your progress"><span class="flame"></span><span id="streak-num">0</span></button>
+    <button class="btn small" id="new-deck">New 10</button>
+  </div>
+</header>
+
+<main>
+  <button class="deck-progress" id="deck-progress" title="Your progress">
+    <div class="deck-bar"><span class="correct" id="bar-correct"></span><span class="seen" id="bar-seen"></span></div>
+    <div class="deck-label" id="deck-label"></div>
+  </button>
+
+  <!-- Study: flip through the 10 cards -->
+  <section id="study">
+    <div class="topline">
+      <div class="dots" id="dots"></div>
+      <div class="counter" id="counter"></div>
+    </div>
+    <div class="card-wrap" id="card-wrap">
+      <div class="card" id="card" tabindex="0" aria-label="Flashcard, click to flip">
+        <div class="face front">
+          <span class="card-num" id="card-num"></span>
+          <button class="speak" data-say="phrase" aria-label="Hear the phrase"></button>
+          <p class="phrase" id="front-phrase"></p>
+          <span class="tap">Tap to see the meaning</span>
+        </div>
+        <div class="face back">
+          <div class="back-head">
+            <p class="phrase" id="back-phrase"></p>
+            <button class="speak" data-say="phrase" aria-label="Hear the phrase"></button>
+          </div>
+          <div>
+            <div class="label">Meaning</div>
+            <p class="meaning" id="meaning"></p>
+          </div>
+          <div>
+            <div class="label">Example</div>
+            <div class="example-row">
+              <p class="example" id="example"></p>
+              <button class="speak" data-say="example" aria-label="Hear the example"></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="btn" id="prev">Back</button>
+      <button class="btn" id="flip">Flip</button>
+      <button class="btn primary" id="next">Next</button>
+    </div>
+    <p class="hint"><kbd>Space</kbd> flip &nbsp; <kbd>&larr;</kbd> <kbd>&rarr;</kbd> move</p>
+  </section>
+
+  <!-- Quiz: fill the blank with the right phrase -->
+  <section id="quiz" hidden>
+    <div class="topline">
+      <div class="counter" id="q-counter"></div>
+      <div class="score-chip" id="q-score"></div>
+    </div>
+    <div class="bar"><span id="q-progress"></span></div>
+    <div class="quiz-card">
+      <h2>Which phrase fills the blank?</h2>
+      <p class="sentence" id="q-sentence"></p>
+      <div class="options" id="q-options"></div>
+      <div class="feedback" id="q-feedback" hidden>
+        <p class="verdict" id="q-verdict"></p>
+        <p id="q-meaning"></p>
+      </div>
+      <div class="quiz-nav">
+        <button class="btn primary" id="q-next" hidden>Next question</button>
+      </div>
+    </div>
+    <p class="hint"><kbd>1</kbd>&ndash;<kbd>4</kbd> answer &nbsp; <kbd>Enter</kbd> next</p>
+  </section>
+
+  <!-- Results -->
+  <section id="done" hidden>
+    <div class="results">
+      <p class="big" id="final-score"></p>
+      <p id="final-msg"></p>
+      <div class="streak-line" id="final-streak"></div>
+      <p class="new-line" id="final-new"></p>
+      <div class="controls">
+        <button class="btn" id="review">Review these 10</button>
+        <button class="btn" id="retry">Quiz again</button>
+        <button class="btn primary" id="again">New 10</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Progress -->
+  <section id="stats" hidden>
+    <div class="stats-card">
+      <div class="streak-big" id="streak-big">
+        <span class="flame"></span>
+        <div>
+          <p class="num" id="stats-streak"></p>
+          <p class="cap">day streak</p>
+        </div>
+      </div>
+      <p class="streak-note" id="streak-note"></p>
+      <div class="week" id="week"></div>
+      <div class="stat-grid">
+        <div class="stat">
+          <div class="label">Phrases seen</div>
+          <div class="stat-num" id="stat-seen"></div>
+          <div class="bar yellow"><span id="stat-seen-bar"></span></div>
+        </div>
+        <div class="stat">
+          <div class="label">Phrases correct</div>
+          <div class="stat-num" id="stat-correct"></div>
+          <div class="bar green"><span id="stat-correct-bar"></span></div>
+        </div>
+        <div class="stat">
+          <div class="label">Accuracy</div>
+          <div class="stat-num" id="stat-acc"></div>
+          <div class="sub" id="stat-acc-sub"></div>
+        </div>
+        <div class="stat">
+          <div class="label">Days practiced</div>
+          <div class="stat-num" id="stat-days"></div>
+          <div class="sub" id="stat-days-sub"></div>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="btn primary" id="stats-back">Keep learning</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer id="footer"></footer>
+<canvas id="confetti"></canvas>
+
+<script src="words.js"></script>
+<script>
+  const SESSION_SIZE = 10;
+  const COLORS = ["#ffd166", "#ff9fb2", "#8ecae6", "#95d5b2", "#cdb4db"];
+  const CHEERS = ["Nice!", "Yes!", "Nailed it!", "Correct!", "Spot on!", "You got it!"];
+  const SPEAKER_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+
+  const FLAME_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 2C14 5 12.5 6.8 11 8.3c-.4-1.1-1-1.9-2-2.5.3 2.2-1.5 4-2.3 5.8-.5 1.1-.7 2.2-.7 3.4a6 6 0 0 0 12 0c0-4.6-2.6-7.6-4.5-13z"/><path d="M12 21a3 3 0 0 1-3-3c0-1.8 1.4-3 2.2-4.6.5 1 1.3 1.6 2.1 1.8.4-.8.5-1.5.4-2.3 1 1.1 1.3 2.4 1.3 3.6a3 3 0 0 1-3 4.5z" fill="#fff" fill-opacity=".5"/></svg>';
+  const STORE_KEY = "phraseDeckProgress";
+
+  let session = [], index = 0, seen = new Set();
+  let quiz = [], qIndex = 0, score = 0, streak = 0, answered = false;
+  let correctBefore = 0, returnTo = "study";
+
+  const $ = id => document.getElementById(id);
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+  const escapeHtml = s => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const markedPart = example => (example.match(/\*(.+?)\*/) || [, ""])[1];
+  const highlight = example => escapeHtml(example).replace(/\*(.+?)\*/, "<mark>$1</mark>");
+  const plain = text => text.replace(/[*…]/g, "");
+
+  function show(id) {
+    ["study", "quiz", "done", "stats"].forEach(s => $(s).hidden = s !== id);
+    $("deck-progress").hidden = id === "stats";
+  }
+
+  // ---------- Progress (saved in this browser) ----------
+  function loadProgress() {
+    const empty = { seen: {}, correct: {}, answers: 0, right: 0, quizzes: 0, days: [] };
+    try { return Object.assign(empty, JSON.parse(localStorage.getItem(STORE_KEY))); }
+    catch { return empty; }
+  }
+  const progress = loadProgress();
+
+  function saveProgress() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(progress)); } catch {}
+    renderProgress();
+  }
+
+  // Local date as YYYY-MM-DD, `offset` days ago.
+  function dayKey(offset = 0) {
+    const d = new Date();
+    d.setDate(d.getDate() - offset);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  // Consecutive quiz days ending today, or yesterday if today isn't done yet.
+  function dayStreak() {
+    const days = new Set(progress.days);
+    let i = days.has(dayKey(0)) ? 0 : 1, n = 0;
+    while (days.has(dayKey(i))) { n++; i++; }
+    return n;
+  }
+
+  const count = map => WORDS.filter(w => map[w.phrase]).length;
+  const practicedToday = () => progress.days.includes(dayKey(0));
+
+  function renderProgress() {
+    const total = WORDS.length, seenN = count(progress.seen), rightN = count(progress.correct);
+    $("bar-correct").style.width = `${(rightN / total) * 100}%`;
+    $("bar-seen").style.width = `${((seenN - rightN) / total) * 100}%`;
+    $("deck-label").innerHTML =
+      `<span><i class="key k-seen"></i><b>${seenN}</b> of ${total} seen</span>` +
+      `<span><i class="key k-correct"></i><b>${rightN}</b> correct</span>`;
+    $("streak-num").textContent = dayStreak();
+    $("streak-chip").classList.toggle("lit", practicedToday());
+  }
+
+  function openStats() {
+    if ($("stats").hidden) returnTo = ["study", "quiz", "done"].find(s => !$(s).hidden);
+    const total = WORDS.length, seenN = count(progress.seen), rightN = count(progress.correct);
+    const n = dayStreak(), today = practicedToday();
+    $("stats-streak").textContent = n;
+    $("streak-big").classList.toggle("off", !today);
+    $("streak-note").textContent =
+      today ? "You practiced today. See you tomorrow!" :
+      n ? "Finish a quiz today to keep your streak going." :
+      "Finish a quiz to start a streak.";
+    $("stat-seen").innerHTML = `${seenN} <small>/ ${total}</small>`;
+    $("stat-seen-bar").style.width = `${(seenN / total) * 100}%`;
+    $("stat-correct").innerHTML = `${rightN} <small>/ ${total}</small>`;
+    $("stat-correct-bar").style.width = `${(rightN / total) * 100}%`;
+    $("stat-acc").textContent = progress.answers ? `${Math.round((progress.right / progress.answers) * 100)}%` : "–";
+    $("stat-acc-sub").textContent = `${progress.right} of ${progress.answers} answers right`;
+    $("stat-days").textContent = progress.days.length;
+    $("stat-days-sub").textContent = `${progress.quizzes} quiz${progress.quizzes === 1 ? "" : "zes"} finished`;
+
+    const days = new Set(progress.days), week = $("week");
+    week.innerHTML = "";
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const el = document.createElement("div");
+      el.className = "day" + (days.has(dayKey(i)) ? " done" : "") + (i === 0 ? " today" : "");
+      el.innerHTML = `<span>${"SMTWTFS"[d.getDay()]}</span><i></i>`;
+      week.appendChild(el);
+    }
+    show("stats");
+  }
+
+  // ---------- Study ----------
+  function newSession() {
+    // Unseen phrases first; top up with seen ones once fewer than 10 are left.
+    const unseen = shuffle(WORDS.filter(w => !progress.seen[w.phrase]));
+    const seenBefore = shuffle(WORDS.filter(w => progress.seen[w.phrase]));
+    session = shuffle([...unseen, ...seenBefore].slice(0, SESSION_SIZE));
+    index = 0;
+    seen = new Set();
+    startStudy();
+  }
+
+  function startStudy() {
+    index = 0;
+    show("study");
+    renderCard(1);
+  }
+
+  function renderCard(direction) {
+    const w = session[index];
+    const card = $("card");
+    // Reset to the front without animating, so the next answer is not revealed mid-turn.
+    card.classList.add("no-anim");
+    card.classList.remove("flipped");
+    void card.offsetWidth;
+    card.classList.remove("no-anim");
+
+    card.style.setProperty("--card-color", COLORS[index % COLORS.length]);
+    $("card-num").textContent = `#${index + 1}`;
+    $("front-phrase").textContent = w.phrase;
+    $("back-phrase").textContent = w.phrase;
+    $("meaning").textContent = w.meaning;
+    $("example").innerHTML = highlight(w.example);
+    $("counter").textContent = `${index + 1} / ${session.length}`;
+    $("prev").disabled = index === 0;
+    $("next").textContent = index === session.length - 1 ? "Quiz me!" : "Next";
+
+    const wrap = $("card-wrap");
+    wrap.classList.remove("enter-left", "enter-right");
+    void wrap.offsetWidth;
+    wrap.classList.add(direction < 0 ? "enter-left" : "enter-right");
+    renderDots();
+  }
+
+  function renderDots() {
+    const box = $("dots");
+    box.innerHTML = "";
+    session.forEach((_, i) => {
+      const d = document.createElement("button");
+      d.className = "dot" + (seen.has(i) ? " seen" : "") + (i === index ? " current" : "");
+      d.setAttribute("aria-label", `Card ${i + 1}`);
+      d.onclick = () => goTo(i);
+      box.appendChild(d);
+    });
+  }
+
+  function flip() {
+    $("card").classList.toggle("flipped");
+    seen.add(index);
+    renderDots();
+    const w = session[index];
+    if (!progress.seen[w.phrase]) {
+      progress.seen[w.phrase] = true;
+      saveProgress();
+    }
+  }
+
+  function goTo(i) {
+    if (i === index || i < 0 || i >= session.length) return;
+    const dir = i > index ? 1 : -1;
+    index = i;
+    renderCard(dir);
+  }
+
+  function next() {
+    if (index === session.length - 1) startQuiz();
+    else goTo(index + 1);
+  }
+
+  // ---------- Quiz ----------
+  function optionLabel(text) {
+    let t = text.replace(/[?.!,]+$/, "");
+    if (!/^I\b/.test(t)) t = t.charAt(0).toLowerCase() + t.slice(1);
+    return t;
+  }
+
+  function startQuiz() {
+    quiz = shuffle(session).map(w => {
+      let pool = session.filter(o => o !== w);
+      if (pool.length < 3) pool = WORDS.filter(o => o !== w);
+      return { word: w, options: shuffle([w, ...shuffle(pool).slice(0, 3)]) };
+    });
+    qIndex = 0;
+    score = 0;
+    streak = 0;
+    correctBefore = count(progress.correct);
+    show("quiz");
+    renderQuestion();
+  }
+
+  function renderQuestion() {
+    const q = quiz[qIndex];
+    answered = false;
+    $("q-counter").textContent = `Question ${qIndex + 1} of ${quiz.length}`;
+    $("q-score").textContent = `Score ${score}`;
+    $("q-progress").style.width = `${(qIndex / quiz.length) * 100}%`;
+    $("q-sentence").innerHTML = escapeHtml(q.word.example).replace(/\*(.+?)\*/, '<span class="blank">?</span>');
+    $("q-feedback").hidden = true;
+    $("q-next").hidden = true;
+
+    const box = $("q-options");
+    box.innerHTML = "";
+    q.options.forEach((w, i) => {
+      const b = document.createElement("button");
+      b.className = "option";
+      b.innerHTML = `<kbd>${i + 1}</kbd><span>${escapeHtml(optionLabel(markedPart(w.example)))}</span>`;
+      b.onclick = () => answer(i);
+      box.appendChild(b);
+    });
+  }
+
+  function answer(i) {
+    if (answered) return;
+    answered = true;
+    const q = quiz[qIndex];
+    const correct = q.options[i] === q.word;
+    const buttons = [...document.querySelectorAll(".option")];
+    buttons.forEach((b, j) => {
+      b.disabled = true;
+      if (q.options[j] === q.word) b.classList.add("right");
+    });
+    if (correct) { score++; streak++; }
+    else { buttons[i].classList.add("wrong"); streak = 0; }
+
+    progress.seen[q.word.phrase] = true;
+    progress.answers++;
+    if (correct) { progress.right++; progress.correct[q.word.phrase] = true; }
+    saveProgress();
+
+    $("q-sentence").innerHTML = highlight(q.word.example);
+    $("q-verdict").textContent = correct
+      ? pick(CHEERS) + (streak >= 3 ? ` ${streak} in a row!` : "")
+      : "Not quite. Here's the right one.";
+    $("q-verdict").className = "verdict " + (correct ? "good" : "bad");
+    $("q-meaning").innerHTML = `<b>${escapeHtml(q.word.phrase)}</b>: ${escapeHtml(q.word.meaning)}`;
+    $("q-feedback").hidden = false;
+    $("q-score").textContent = `Score ${score}`;
+    $("q-progress").style.width = `${((qIndex + 1) / quiz.length) * 100}%`;
+    $("q-next").textContent = qIndex === quiz.length - 1 ? "See results" : "Next question";
+    $("q-next").hidden = false;
+  }
+
+  function nextQuestion() {
+    if (qIndex === quiz.length - 1) showResults();
+    else { qIndex++; renderQuestion(); }
+  }
+
+  function showResults() {
+    show("done");
+    const ratio = score / quiz.length;
+    $("final-score").textContent = `${score} / ${quiz.length}`;
+    $("final-msg").textContent =
+      ratio === 1 ? "Perfect score! Every phrase landed." :
+      ratio >= .7 ? "Great job! These phrases are sticking." :
+      ratio >= .4 ? "Nice effort. One more look at the cards will lock them in." :
+      "Good start. Flip through them once more and try again.";
+    if (ratio >= .7) confetti();
+
+    progress.quizzes++;
+    const extended = !practicedToday();
+    if (extended) progress.days.push(dayKey(0));
+    saveProgress();
+    const n = dayStreak();
+    const line = $("final-streak");
+    line.innerHTML = FLAME_SVG + `<span>${
+      !extended ? `${n} day streak · done for today` :
+      n === 1 ? "Day 1! Your streak has started" :
+      `${n} day streak!`
+    }</span>`;
+    line.classList.remove("pop");
+    if (extended) { void line.offsetWidth; line.classList.add("pop"); }
+
+    const gained = count(progress.correct) - correctBefore;
+    $("final-new").textContent = gained
+      ? `+${gained} phrase${gained === 1 ? "" : "s"} answered right for the first time`
+      : "";
+  }
+
+  // ---------- Pronunciation ----------
+  const canSpeak = "speechSynthesis" in window;
+  function speak(text) {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(plain(text));
+    u.lang = "en-US";
+    u.rate = 0.9;
+    const voice = speechSynthesis.getVoices().find(v => v.lang === "en-US");
+    if (voice) u.voice = voice;
+    speechSynthesis.speak(u);
+  }
+  document.querySelectorAll(".speak").forEach(b => {
+    if (!canSpeak) { b.hidden = true; return; }
+    b.innerHTML = SPEAKER_SVG;
+    b.addEventListener("click", e => {
+      e.stopPropagation();
+      const w = session[index];
+      speak(b.dataset.say === "example" ? w.example : w.phrase);
+    });
+  });
+
+  // ---------- Confetti ----------
+  function confetti() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const c = $("confetti"), ctx = c.getContext("2d");
+    c.width = innerWidth;
+    c.height = innerHeight;
+    const colors = [...COLORS, "#ff6b6b"];
+    const parts = Array.from({ length: 170 }, () => ({
+      x: innerWidth / 2, y: innerHeight / 3,
+      vx: (Math.random() - .5) * 16, vy: -Math.random() * 13 - 4,
+      size: 7 + Math.random() * 7, color: pick(colors),
+      rot: Math.random() * 6, vr: (Math.random() - .5) * .3
+    }));
+    let frame = 0;
+    (function tick() {
+      ctx.clearRect(0, 0, c.width, c.height);
+      parts.forEach(p => {
+        p.vy += .35; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+        ctx.restore();
+      });
+      if (++frame < 200) requestAnimationFrame(tick);
+      else ctx.clearRect(0, 0, c.width, c.height);
+    })();
+  }
+
+  // ---------- Wiring ----------
+  $("card").addEventListener("click", flip);
+  $("flip").onclick = flip;
+  $("prev").onclick = () => goTo(index - 1);
+  $("next").onclick = next;
+  $("q-next").onclick = nextQuestion;
+  $("review").onclick = startStudy;
+  $("retry").onclick = startQuiz;
+  $("again").onclick = newSession;
+  $("new-deck").onclick = newSession;
+  $("streak-chip").onclick = openStats;
+  $("deck-progress").onclick = openStats;
+  $("stats-back").onclick = () => show(returnTo);
+  document.querySelectorAll(".flame").forEach(el => el.innerHTML = FLAME_SVG);
+
+  // Keep mouse clicks from leaving focus on buttons, so Space and Enter always do the shortcut.
+  document.addEventListener("mousedown", e => { if (e.target.closest("button")) e.preventDefault(); });
+
+  document.addEventListener("keydown", e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target.tagName === "BUTTON" && (e.key === "Enter" || e.key === " ")) return;
+    if (!$("study").hidden) {
+      if (e.key === " " || e.key === "Enter") { e.preventDefault(); flip(); }
+      else if (e.key === "ArrowRight") next();
+      else if (e.key === "ArrowLeft") goTo(index - 1);
+    } else if (!$("quiz").hidden) {
+      const n = parseInt(e.key, 10);
+      if (!answered && n >= 1 && n <= quiz[qIndex].options.length) answer(n - 1);
+      else if (answered && (e.key === "Enter" || e.key === " " || e.key === "ArrowRight")) { e.preventDefault(); nextQuestion(); }
+    }
+  });
+
+  $("footer").textContent = `${WORDS.length} phrases in your deck`;
+  renderProgress();
+  newSession();
+
+  // Offline copy for the Home Screen app (only works when served over https or localhost).
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+</script>
+</body>
+</html>
