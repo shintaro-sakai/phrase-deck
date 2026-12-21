@@ -132,6 +132,8 @@
   }
   .card.no-anim { transition: none; }
   .card.flipped { transform: rotateY(180deg); }
+  /* iPhone browsers can send taps to the face turned away, so only the visible face takes them */
+  .card:not(.flipped) .back, .card.flipped .front { pointer-events: none; }
   .face {
     grid-area: 1 / 1;
     min-height: 330px;
